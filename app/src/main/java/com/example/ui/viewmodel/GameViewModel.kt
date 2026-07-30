@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -57,8 +58,54 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         leaderboardDao = database.leaderboardDao()
     )
 
+    private val _selectedHeroId = MutableStateFlow<String>("hero_knight")
+    val selectedHeroId: StateFlow<String> = _selectedHeroId.asStateFlow()
+
+    private val _currentScreen = MutableStateFlow<GameUiScreen>(GameUiScreen.HeroSelect)
+    val currentScreen: StateFlow<GameUiScreen> = _currentScreen.asStateFlow()
+
+    private val _currentHero = MutableStateFlow<HeroEntity?>(null)
+    val currentHero: StateFlow<HeroEntity?> = _currentHero.asStateFlow()
+
+    private val _heroCards = MutableStateFlow<List<CardEntity>>(emptyList())
+    val heroCards: StateFlow<List<CardEntity>> = _heroCards.asStateFlow()
+
+    private val _heroGear = MutableStateFlow<List<GearEntity>>(emptyList())
+    val heroGear: StateFlow<List<GearEntity>> = _heroGear.asStateFlow()
+
     val heroes: StateFlow<List<HeroEntity>> = repository.allHeroes
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val heroCollectionUiState: StateFlow<HeroCollectionUiState> = combine(repository.allHeroes, _selectedHeroId) { heroList, selectedId ->
+        val selected = heroList.find { it.id == selectedId } ?: heroList.firstOrNull()
+        HeroCollectionUiState(
+            heroes = heroList,
+            filteredHeroes = heroList,
+            selectedHero = selected,
+            totalUnlocked = heroList.size,
+            maxHeroLevel = heroList.maxOfOrNull { it.level } ?: 1
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HeroCollectionUiState())
+
+    val deckListUiState: StateFlow<DeckListUiState> = combine(_heroCards, _selectedHeroId) { cards, heroId ->
+        val deckCards = cards.filter { it.isInDeck }
+        val avgMana = if (deckCards.isNotEmpty()) deckCards.map { it.cost }.average().toFloat() else 0f
+        DeckListUiState(
+            heroId = heroId,
+            deckCards = deckCards,
+            allCollectedCards = cards,
+            filteredDeckCards = deckCards,
+            averageManaCost = avgMana,
+            deckSize = deckCards.size,
+            isDeckValid = deckCards.size >= 4
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DeckListUiState())
+
+    fun toggleCardInDeck(card: CardEntity) {
+        viewModelScope.launch {
+            repository.updateCard(card.copy(isInDeck = !card.isInDeck))
+        }
+    }
 
     val topScores: StateFlow<List<LeaderboardEntity>> = repository.topScores
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -75,21 +122,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun setLeaderboardMetric(metric: LeaderboardMetric) {
         _selectedLeaderboardMetric.value = metric
     }
-
-    private val _selectedHeroId = MutableStateFlow<String>("hero_knight")
-    val selectedHeroId: StateFlow<String> = _selectedHeroId.asStateFlow()
-
-    private val _currentScreen = MutableStateFlow<GameUiScreen>(GameUiScreen.HeroSelect)
-    val currentScreen: StateFlow<GameUiScreen> = _currentScreen.asStateFlow()
-
-    private val _currentHero = MutableStateFlow<HeroEntity?>(null)
-    val currentHero: StateFlow<HeroEntity?> = _currentHero.asStateFlow()
-
-    private val _heroCards = MutableStateFlow<List<CardEntity>>(emptyList())
-    val heroCards: StateFlow<List<CardEntity>> = _heroCards.asStateFlow()
-
-    private val _heroGear = MutableStateFlow<List<GearEntity>>(emptyList())
-    val heroGear: StateFlow<List<GearEntity>> = _heroGear.asStateFlow()
 
     private val _combatState = MutableStateFlow<CombatState?>(null)
     val combatState: StateFlow<CombatState?> = _combatState.asStateFlow()

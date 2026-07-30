@@ -287,6 +287,7 @@ class GameRepository(
 
     suspend fun updateHero(hero: HeroEntity) = heroDao.updateHero(hero)
     suspend fun insertCard(card: CardEntity) = cardDao.insertCard(card)
+    suspend fun updateCard(card: CardEntity) = cardDao.updateCard(card)
     suspend fun deleteCard(cardId: Long) = cardDao.deleteCard(cardId)
     suspend fun insertGear(gear: GearEntity) = gearDao.insertGear(gear)
     suspend fun updateGear(gear: GearEntity) = gearDao.updateGear(gear)
