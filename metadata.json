@@ -1,0 +1,6 @@
+{
+  "name": "Infinite Heroes",
+  "description": "Full-stack Infinite Heroes video game player, deck builder, dungeon crawler, and hero manager.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
